@@ -48,6 +48,12 @@ describe('sessieherstel', () => {
     });
   });
 
+  it('behoudt een gedeelde IfS-selectie in zowel woensdag als de wandeling', () => {
+    expect(normalizeSession({ filter: 'schule', selectedId: 'ifs', view: null }).selectedId).toBe('ifs');
+    expect(normalizeSession({ filter: 'wo', selectedId: 'ifs', view: null }).selectedId).toBe('ifs');
+    expect(normalizeSession({ filter: 'ma', selectedId: 'ifs', view: null }).selectedId).toBeNull();
+  });
+
   it('weigert ongeldige coördinaten en zoomniveaus', () => {
     expect(normalizeSession({
       filter: 'Alle',
@@ -80,7 +86,7 @@ describe('sessieherstel', () => {
 describe('kaartdata en links', () => {
   it('maakt één GeoJSON-punt per plek met dagkleur', () => {
     const collection = toFeatureCollection(PLACES);
-    expect(collection.features).toHaveLength(15);
+    expect(collection.features).toHaveLength(19);
     expect(collection.features[0].geometry.type).toBe('Point');
     expect(collection.features[0].properties.color).toBe('#64748b');
   });

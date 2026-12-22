@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { PLACES } from './places';
+import { PLACES, groupsForPlace } from './places';
+
+const ORIGINAL_IDS = [
+  'hbf', 'hp', 'bornheim', 'ostend', 'hunky', 'jambo', 'roemer', 'judengasse',
+  'goethe', 'holycross', 'kuli', 'ifs', 'adorno', 'bocken', 'sachsen',
+];
 
 function distanceMeters(a, b) {
   const radius = 6371000;
@@ -13,13 +18,31 @@ function distanceMeters(a, b) {
 }
 
 describe('Frankfurt-plekken', () => {
-  it('bevat alle 15 unieke plekken met de oorspronkelijke dagverdeling', () => {
-    expect(PLACES).toHaveLength(15);
-    expect(new Set(PLACES.map((place) => place.id)).size).toBe(15);
+  it('behoudt alle 15 oorspronkelijke plekken en voegt vier unieke pins toe', () => {
+    expect(PLACES).toHaveLength(19);
+    expect(new Set(PLACES.map((place) => place.id)).size).toBe(19);
+    const ids = new Set(PLACES.map((place) => place.id));
+    for (const id of ORIGINAL_IDS) expect(ids.has(id), id).toBe(true);
     expect(PLACES.filter((place) => place.day === 'alt')).toHaveLength(1);
     expect(PLACES.filter((place) => place.day === 'ma')).toHaveLength(5);
     expect(PLACES.filter((place) => place.day === 'di')).toHaveLength(5);
     expect(PLACES.filter((place) => place.day === 'wo')).toHaveLength(4);
+    expect(PLACES.filter((place) => place.day === 'schule')).toHaveLength(4);
+  });
+
+  it('heeft exact vijf stops in de Frankfurter Schule Wandeling zonder dubbele IfS-pin', () => {
+    const walk = PLACES.filter((place) => groupsForPlace(place).includes('schule'));
+    expect(walk.map((place) => place.id)).toEqual([
+      'ifs',
+      'igfarben',
+      'adorno_kettenhofweg',
+      'karl_marx_buchhandlung',
+      'buecherwarte',
+    ]);
+    expect(walk).toHaveLength(5);
+    expect(walk.reduce((total, place) => total + place.timeMinutes, 0)).toBe(100);
+    expect(PLACES.filter((place) => place.id === 'ifs')).toHaveLength(1);
+    expect(groupsForPlace(PLACES.find((place) => place.id === 'ifs'))).toEqual(['wo', 'schule']);
   });
 
   it('heeft geldige coördinaten binnen Frankfurt voor elke plek', () => {
@@ -37,6 +60,32 @@ describe('Frankfurt-plekken', () => {
     }
   });
 
+  it('heeft uitleg, bezoekduur en minstens drie verdiepingslinks per wandelstop', () => {
+    const walk = PLACES.filter((place) => groupsForPlace(place).includes('schule'));
+    for (const place of walk) {
+      expect(place.description.length, place.id).toBeGreaterThanOrEqual(2);
+      expect(place.timeMinutes, place.id).toBeGreaterThan(0);
+      expect(place.links.length, place.id).toBeGreaterThanOrEqual(3);
+      for (const link of place.links) {
+        expect(link.label, place.id).toBeTruthy();
+        expect(link.url, place.id).toMatch(/^https:\/\//);
+      }
+    }
+  });
+
+  it('vermeldt auteur, bron en licentie bij elke foto', () => {
+    const photos = PLACES.filter((place) => place.image);
+    expect(photos).toHaveLength(3);
+    for (const place of photos) {
+      expect(place.image.src, place.id).toMatch(/^images\/.+\.jpg$/);
+      expect(place.image.alt, place.id).toBeTruthy();
+      expect(place.image.credit, place.id).toBeTruthy();
+      expect(place.image.source, place.id).toMatch(/^https:\/\/commons\.wikimedia\.org\//);
+      expect(place.image.license, place.id).toBeTruthy();
+      expect(place.image.licenseUrl, place.id).toMatch(/^https:\/\/creativecommons\.org\//);
+    }
+  });
+
   it('bevat de zeven plekken die eerder buiten de afbeelding vielen', () => {
     const ids = new Set(PLACES.map((place) => place.id));
     for (const id of ['hp', 'bornheim', 'ostend', 'kuli', 'ifs', 'adorno', 'bocken']) {
@@ -48,6 +97,17 @@ describe('Frankfurt-plekken', () => {
     const ifs = PLACES.find((place) => place.id === 'ifs');
     const adorno = PLACES.find((place) => place.id === 'adorno');
     expect(distanceMeters(ifs.coordinates, adorno.coordinates)).toBeLessThan(100);
+  });
+
+  it('corrigeert de IG Farben-datering en markeert de Bücherwarte als historisch', () => {
+    const igfarben = PLACES.find((place) => place.id === 'igfarben');
+    expect(igfarben.note).toContain('2001');
+    expect(igfarben.note).toContain('1995');
+    expect(igfarben.description.join(' ')).toContain('dwangarbeid');
+    const buecherwarte = PLACES.find((place) => place.id === 'buecherwarte');
+    expect(buecherwarte.noteTone).toBe('warning');
+    expect(buecherwarte.hours).toContain('2006');
+    expect(buecherwarte.short).toContain('geen betrouwbare winkelbackup');
   });
 
   it('gebruikt de actuele Brühmarkt-vestiging in Bockenheim', () => {

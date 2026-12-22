@@ -1,11 +1,10 @@
-import { DAYS } from '../data/places';
+import { DAYS, GROUP_ORDER, groupsForPlace } from '../data/places';
 
-const DAY_ORDER = ['alt', 'ma', 'di', 'wo'];
-
-export default function PlaceList({ places, selectedId, onSelect, onClose, onReset }) {
-  const groups = DAY_ORDER.map((day) => ({
+export default function PlaceList({ places, activeGroup, selectedId, onSelect, onClose, onReset }) {
+  const order = activeGroup === 'Alle' ? GROUP_ORDER : [activeGroup];
+  const groups = order.map((day) => ({
     day,
-    items: places.filter((place) => place.day === day),
+    items: places.filter((place) => groupsForPlace(place).includes(day)),
   })).filter((group) => group.items.length > 0);
 
   return (
@@ -52,6 +51,7 @@ export default function PlaceList({ places, selectedId, onSelect, onClose, onRes
             <li>De kerstmarkt eindigt op dinsdag 22 december om 21:00.</li>
             <li>Brühmarkt in Bockenheim vervangt de gesloten locatie aan de Europa-Allee.</li>
             <li>Donderdag 24 december is jullie vertrekdag; feestdagen kunnen aangepaste openingstijden hebben.</li>
+            <li>De historische Bücherwarte is geen betrouwbare winkelbackup; gebruik de boekhandelslijst van de Goethe-Universität.</li>
             <li>Controleer actuele uren via Website of Google Maps voordat jullie vertrekken.</li>
           </ul>
           <button type="button" className="reset-button" onClick={onReset}>
