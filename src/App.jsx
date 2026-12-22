@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import TripMap from './components/TripMap';
 import PlaceDetail from './components/PlaceDetail';
 import PlaceList from './components/PlaceList';
-import { DAYS, PLACES } from './data/places';
+import { DAYS, PLACES, groupsForPlace } from './data/places';
 import { FILTERS, loadSession, saveSession } from './lib/session';
 
 function browserStorage() {
@@ -31,7 +31,7 @@ export default function App() {
   selectedRef.current = selectedId;
 
   const shown = useMemo(
-    () => PLACES.filter((place) => filter === 'Alle' || place.day === filter),
+    () => PLACES.filter((place) => filter === 'Alle' || groupsForPlace(place).includes(filter)),
     [filter],
   );
   const selected = shown.find((place) => place.id === selectedId) || null;
@@ -146,7 +146,7 @@ export default function App() {
             <span>{locating ? 'Zoeken…' : 'Mijn locatie'}</span>
           </button>
         </div>
-        <div className="filters" role="group" aria-label="Filter op dag">
+        <div className="filters" role="group" aria-label="Filter op dag of wandeling">
           {FILTERS.map((value) => (
             <button
               type="button"
@@ -155,7 +155,7 @@ export default function App() {
               onClick={() => setFilter(value)}
               aria-pressed={filter === value}
             >
-              {value === 'Alle' ? 'Alle dagen' : DAYS[value].label}
+              {value === 'Alle' ? 'Alles' : DAYS[value].label}
             </button>
           ))}
         </div>
@@ -199,6 +199,7 @@ export default function App() {
       {listOpen && (
         <PlaceList
           places={shown}
+          activeGroup={filter}
           selectedId={selectedId}
           onSelect={goToPlace}
           onClose={() => setListOpen(false)}

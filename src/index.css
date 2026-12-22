@@ -312,7 +312,7 @@ a:focus-visible {
   left: 12px;
   z-index: 30;
   max-width: 560px;
-  max-height: 48dvh;
+  max-height: 56dvh;
   margin: 0 auto;
   padding: 12px 16px 16px;
   overflow-y: auto;
@@ -337,14 +337,24 @@ a:focus-visible {
 }
 
 .detail-header-actions {
+  flex: 0 0 auto;
   gap: 2px;
 }
 
 .detail-day {
-  gap: 7px;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
   color: #64748b;
   font-size: 12px;
   font-weight: 600;
+}
+
+.detail-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .day-dot {
@@ -394,6 +404,37 @@ a:focus-visible {
   line-height: 1.45;
 }
 
+.detail-extra {
+  margin-top: 8px;
+}
+
+.detail-figure {
+  margin: 10px 0 12px;
+}
+
+.detail-image-link {
+  display: block;
+}
+
+.detail-image {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.detail-figure figcaption {
+  margin-top: 5px;
+  color: #64748b;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.detail-figure figcaption a {
+  color: inherit;
+}
+
 .detail-meta {
   margin: 8px 0 0;
   color: #64748b;
@@ -409,6 +450,46 @@ a:focus-visible {
   color: #475569;
   font-size: 12px;
   line-height: 1.45;
+}
+
+.detail-note-warning {
+  border: 1px solid #fdba74;
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.detail-links {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.detail-links h3 {
+  margin: 0;
+  color: #334155;
+  font-size: 12px;
+}
+
+.detail-links ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail-links li + li {
+  border-top: 1px solid #e2e8f0;
+}
+
+.detail-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
 }
 
 .detail-actions {

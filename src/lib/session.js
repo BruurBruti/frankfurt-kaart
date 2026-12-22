@@ -1,7 +1,7 @@
-import { DAYS, PLACES } from '../data/places';
+import { DAYS, GROUP_ORDER, PLACES, groupsForPlace } from '../data/places';
 
 export const SESSION_KEY = 'frankfurt-kaart-sessie-v2';
-export const FILTERS = ['Alle', 'ma', 'di', 'wo'];
+export const FILTERS = ['Alle', ...GROUP_ORDER.filter((group) => group !== 'alt')];
 
 const EMPTY_SESSION = {
   filter: 'Alle',
@@ -29,7 +29,7 @@ export function normalizeSession(candidate) {
   if (!candidate || typeof candidate !== 'object') return { ...EMPTY_SESSION };
   const filter = FILTERS.includes(candidate.filter) ? candidate.filter : 'Alle';
   const place = PLACES.find((item) => item.id === candidate.selectedId);
-  const selectedId = place && (filter === 'Alle' || place.day === filter) ? place.id : null;
+  const selectedId = place && (filter === 'Alle' || groupsForPlace(place).includes(filter)) ? place.id : null;
   const view = isValidView(candidate.view)
     ? {
         center: [candidate.view.center[0], candidate.view.center[1]],
