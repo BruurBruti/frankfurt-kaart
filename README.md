@@ -15,6 +15,14 @@ Interactieve kaart voor een verblijf in Frankfurt van maandag 21 tot en met woen
 - Filter, selectie en kaartweergave worden lokaal bewaard en na een reload hersteld. Ongeldige sessiedata wordt genegeerd en met **Kaartweergave resetten** is een schone start mogelijk.
 - MapLibre wordt bij React-herstarts correct opgeruimd. De worker wordt expliciet in de productiebuild opgenomen en tegelfouten hebben een herstelknop.
 
+## Eten in de buurt
+
+- De knoppen **5 vegetarische opties** en **Dichtstbijzijnde Burger King** zijn pas klikbaar nadat je via **Mijn locatie** locatietoestemming hebt gegeven en je positie is gevonden. Elke zoekopdracht vraagt de actuele positie opnieuw op; je locatie wordt niet lokaal bewaard.
+- De vegetarische zoekopdracht zoekt via **Overpass API/OpenStreetMap** eerst binnen 1,5 km en zo nodig binnen 5 km. Ze toont maximaal vijf restaurants, cafés, ijssalons, pubs en biergartens met een vegetarische of veganistische tag, gesorteerd op afstand in rechte lijn. Fastfood en expliciet dure prijscategorieën worden uitgesloten.
+- OpenStreetMap bevat niet altijd prijs-, menu- of sfeergegevens. Een onbekende prijs wordt daarom expliciet gemarkeerd en de interface vraagt om het actuele menu, de openingstijden en de sfeer te controleren. Er is geen garantie dat een resultaat bij jullie smaak past.
+- Burger King zoekt afzonderlijk op naam en merk, eerst binnen 3 km en zo nodig binnen 15 km. Het dichtstbijzijnde OSM-resultaat krijgt een BK-marker, afstand en wandelroute.
+- Resultaten hebben kaartmarkers, een scrollbaar resultaatpaneel, routes en Google Maps-links. Als OSM niets vindt of de dienst onbereikbaar is, blijft een locatiegebaseerde Google Maps-zoekopdracht beschikbaar.
+
 ## Inhoudelijke updates
 
 - De eerdere Kaffeewerk-locatie aan de Europa-Allee wordt vervangen door **Brühmarkt in Bockenheim** (Leipziger Straße 1), een actuele vestiging van dezelfde onderneming. De officiële Brühmarkt-pagina vermeldt ma–vr 8:00–18:00 en za–zo/feestdagen 10:00–18:00.
@@ -53,8 +61,8 @@ npm run test:e2e
 npm run build
 ```
 
-- `npm test`: 24 unit- en React-tests voor data, sessies, filters, details, de aparte wandeling en reset.
-- `npm run test:e2e`: bouwt de productieversie en draait 6 WebKit-tests met een iPhone 13-profiel voor echte kaartdata, tikgroottes, filters, routes, foto's en bronlinks, reload-herstel en geolocatie.
+- `npm test`: 37 unit- en React-tests voor data, sessies, filters, details, de aparte wandeling, reset, afstandsberekening, filtering en beide locatie-gestuurde zoekopdrachten.
+- `npm run test:e2e`: bouwt de productieversie en draait 8 WebKit-tests met een iPhone 13-profiel voor echte kaartdata, tikgroottes, filters, routes, foto's en bronlinks, reload-herstel, geolocatie en beide nabijheidszoekopdrachten met gemockte OSM-antwoorden.
 - Voor de eerste browsertest zijn `npx playwright install webkit` en eventueel `npx playwright install-deps webkit` nodig.
 - De testbrowser haalt OpenFreeMap via Playwright’s Node-route op omdat directe externe browserrequests in deze sandbox worden geblokkeerd. De applicatie zelf gebruikt in productie rechtstreekse HTTPS-requests naar OpenFreeMap.
 
@@ -67,4 +75,4 @@ De workflow `.github/workflows/pages.yml` is bewust **handmatig**: pushen of mer
 3. Vraag vervolgens expliciet om de deployment en start **Actions → Publish Frankfurt map → Run workflow**, of laat Vibe die handmatige workflow na akkoord starten.
 4. De verwachte URL is `https://bruurbruti.github.io/frankfurt-kaart/`.
 
-GitHub Pages levert HTTPS, wat voor locatietoestemming in Safari nodig is. Op de iPhone kan de kaart daarna via **Deel → Zet op beginscherm** als snelkoppeling worden toegevoegd. Voor kaarttegels en routes blijft een internetverbinding nodig.
+GitHub Pages levert HTTPS, wat voor locatietoestemming in Safari nodig is. Op de iPhone kan de kaart daarna via **Deel → Zet op beginscherm** als snelkoppeling worden toegevoegd. Voor kaarttegels, routes en nabijheidszoekopdrachten blijft een internetverbinding nodig.
