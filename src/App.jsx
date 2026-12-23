@@ -2,8 +2,50 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import TripMap from './components/TripMap';
 import PlaceDetail from './components/PlaceDetail';
 import PlaceList from './components/PlaceList';
+import NearbyResults from './components/NearbyResults';
 import { DAYS, PLACES, groupsForPlace } from './data/places';
+import { findNearbyPlaces } from './lib/nearby';
 import { FILTERS, loadSession, saveSession } from './lib/session';
+
+const INITIAL_NEARBY = {
+  kind: null,
+  status: 'idle',
+  results: [],
+  message: '',
+  origin: null,
+};
+
+function locationError(message) {
+  const error = new Error(message);
+  error.code = 'LOCATION_UNAVAILABLE';
+  return error;
+}
+
+function browserPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(locationError('Locatie is niet beschikbaar op dit apparaat. De lijst en routes werken nog wel.'));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      resolve,
+      () => reject(locationError('Locatie niet gevonden. Controleer locatietoestemming en internet en probeer opnieuw.')),
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0,
+      },
+    );
+  });
+}
+
+function positionCoordinates(position) {
+  const coordinates = [position.coords.longitude, position.coords.latitude];
+  if (!coordinates.every(Number.isFinite)) {
+    throw locationError('Locatie niet gevonden. Controleer locatietoestemming en internet en probeer opnieuw.');
+  }
+  return coordinates;
+}
 
 function browserStorage() {
   try {
@@ -22,7 +64,10 @@ export default function App() {
   const [userLocation, setUserLocation] = useState(null);
   const [locationMessage, setLocationMessage] = useState('');
   const [locating, setLocating] = useState(false);
+  const [nearby, setNearby] = useState(() => ({ ...INITIAL_NEARBY }));
+  const [nearbyOpen, setNearbyOpen] = useState(false);
   const mapRef = useRef(null);
+  const nearbyRequestRef = useRef(0);
   const viewRef = useRef(initialSession.view);
   const filterRef = useRef(filter);
   const selectedRef = useRef(selectedId);
@@ -74,6 +119,12 @@ export default function App() {
     mapRef.current?.flyToPlace(place);
   }, []);
 
+  const clearNearby = useCallback(() => {
+    nearbyRequestRef.current += 1;
+    setNearby({ ...INITIAL_NEARBY });
+    setNearbyOpen(false);
+  }, []);
+
   const resetMap = useCallback(() => {
     viewRef.current = null;
     setFilter('Alle');
@@ -81,34 +132,71 @@ export default function App() {
     setListOpen(false);
     setUserLocation(null);
     setLocationMessage('');
+    clearNearby();
     mapRef.current?.fitAll(PLACES);
-  }, []);
+  }, [clearNearby]);
 
-  const locateUser = useCallback(() => {
-    if (!navigator.geolocation) {
-      setLocationMessage('Locatie is niet beschikbaar op dit apparaat. De lijst en routes werken nog wel.');
-      return;
-    }
+  const locateUser = useCallback(async () => {
+    if (locating) return;
     setLocating(true);
+    setUserLocation(null);
     setLocationMessage('');
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const coordinates = [position.coords.longitude, position.coords.latitude];
-        setUserLocation(coordinates);
-        setLocationMessage('Locatie gevonden.');
-        setLocating(false);
-        mapRef.current?.flyToLocation(coordinates);
-      },
-      () => {
-        setLocating(false);
-        setLocationMessage('Locatie niet gevonden. Controleer locatietoestemming en internet en probeer opnieuw.');
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 15000,
-      },
-    );
+    clearNearby();
+    try {
+      const position = await browserPosition();
+      const coordinates = positionCoordinates(position);
+      setUserLocation(coordinates);
+      setLocationMessage('Locatie gevonden.');
+      mapRef.current?.flyToLocation(coordinates);
+    } catch (error) {
+      setUserLocation(null);
+      setLocationMessage(error.message);
+    } finally {
+      setLocating(false);
+    }
+  }, [clearNearby, locating]);
+
+  const runNearbySearch = useCallback(async (kind) => {
+    if (!userLocation || locating || nearby.status === 'loading') return;
+    const requestId = ++nearbyRequestRef.current;
+    let activeOrigin = userLocation;
+    setSelectedId(null);
+    setListOpen(false);
+    setLocationMessage('');
+    setNearby({ kind, status: 'loading', results: [], message: '', origin: userLocation });
+    setNearbyOpen(true);
+    try {
+      const position = await browserPosition();
+      const coordinates = positionCoordinates(position);
+      if (requestId !== nearbyRequestRef.current) return;
+      activeOrigin = coordinates;
+      setUserLocation(coordinates);
+      mapRef.current?.flyToLocation(coordinates);
+      const results = await findNearbyPlaces(coordinates, kind);
+      if (requestId !== nearbyRequestRef.current) return;
+      const message = results.length > 0 ? '' : kind === 'food'
+        ? 'Geen vegetarisch getagde eetopties gevonden binnen 5 km. Google Maps kan meer suggesties geven.'
+        : 'Geen Burger King gevonden binnen 15 km in OpenStreetMap. Gebruik Google Maps als alternatief.';
+      setNearby({ kind, status: 'success', results, message, origin: coordinates });
+      if (results[0]) mapRef.current?.flyToPlace(results[0]);
+    } catch (error) {
+      if (requestId !== nearbyRequestRef.current) return;
+      const locationFailed = error.code === 'LOCATION_UNAVAILABLE';
+      if (locationFailed) setUserLocation(null);
+      setNearby({
+        kind,
+        status: 'error',
+        results: [],
+        message: error.message,
+        origin: locationFailed ? null : activeOrigin,
+      });
+      if (locationFailed) setLocationMessage(error.message);
+    }
+  }, [locating, nearby.status, userLocation]);
+
+  const showNearbyPlace = useCallback((place) => {
+    setNearbyOpen(false);
+    mapRef.current?.flyToPlace(place);
   }, []);
 
   return (
@@ -124,6 +212,8 @@ export default function App() {
         selectedId={selectedId}
         initialView={initialSession.view}
         userLocation={userLocation}
+        nearbyPlaces={nearby.results}
+        onNearbySelect={showNearbyPlace}
         onSelect={handleSelect}
         onViewChange={handleViewChange}
         onStatusChange={setMapStatus}
@@ -159,6 +249,35 @@ export default function App() {
             </button>
           ))}
         </div>
+        <div className="nearby-controls">
+          <div className="nearby-actions" role="group" aria-label="Eten in de buurt">
+            <button
+              type="button"
+              className="nearby-button nearby-food-button"
+              onClick={() => runNearbySearch('food')}
+              disabled={!userLocation || locating || nearby.status === 'loading'}
+              aria-describedby="nearby-location-hint"
+            >
+              <span aria-hidden="true">🥗</span>
+              <span>5 vegetarische opties</span>
+            </button>
+            <button
+              type="button"
+              className="nearby-button nearby-burger-button"
+              onClick={() => runNearbySearch('burger')}
+              disabled={!userLocation || locating || nearby.status === 'loading'}
+              aria-describedby="nearby-location-hint"
+            >
+              <span aria-hidden="true">🍔</span>
+              <span>Dichtstbijzijnde Burger King</span>
+            </button>
+          </div>
+          <p className="nearby-location-hint" id="nearby-location-hint">
+            {userLocation
+              ? 'Locatie gedeeld · zoeken gebruikt je verse positie via OpenStreetMap.'
+              : 'Deel eerst je locatie via Mijn locatie; daarna worden deze knoppen actief.'}
+          </p>
+        </div>
       </header>
 
       <div className="zoom-actions" role="group" aria-label="Kaartweergave">
@@ -176,7 +295,7 @@ export default function App() {
       )}
       {locationMessage && <div className="location-toast" role="status">{locationMessage}</div>}
 
-      {!listOpen && !selected && (
+      {!listOpen && !selected && !nearbyOpen && (
         <button
           type="button"
           className="list-fab"
@@ -188,7 +307,19 @@ export default function App() {
         </button>
       )}
 
-      {!listOpen && selected && (
+      {nearby.status === 'success' && nearby.results.length > 0 && !nearbyOpen && !listOpen && !selected && (
+        <button
+          type="button"
+          className="nearby-results-fab"
+          onClick={() => setNearbyOpen(true)}
+          aria-label="Zoekresultaten openen"
+        >
+          <span>{nearby.kind === 'food' ? 'Eetopties' : 'Burger King'}</span>
+          <strong>{nearby.results.length}</strong>
+        </button>
+      )}
+
+      {!listOpen && selected && !nearbyOpen && (
         <PlaceDetail
           place={selected}
           onClose={() => setSelectedId(null)}
@@ -196,7 +327,7 @@ export default function App() {
         />
       )}
 
-      {listOpen && (
+      {listOpen && !nearbyOpen && (
         <PlaceList
           places={shown}
           activeGroup={filter}
@@ -204,6 +335,14 @@ export default function App() {
           onSelect={goToPlace}
           onClose={() => setListOpen(false)}
           onReset={resetMap}
+        />
+      )}
+
+      {nearby.kind && nearbyOpen && (
+        <NearbyResults
+          search={nearby}
+          onClose={() => setNearbyOpen(false)}
+          onShowPlace={showNearbyPlace}
         />
       )}
 

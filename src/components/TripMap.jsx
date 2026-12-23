@@ -12,7 +12,7 @@ function fitPlaces(map, places, duration = 450) {
   const mobile = width < 640;
   map.fitBounds(bounds, {
     padding: {
-      top: mobile ? 148 : 130,
+      top: mobile ? 228 : 210,
       bottom: mobile ? 82 : 64,
       left: mobile ? 28 : 64,
       right: mobile ? 28 : 64,
@@ -134,20 +134,21 @@ function addPlaceLayers(map, selectedId) {
 }
 
 const TripMap = forwardRef(function TripMap(
-  { places, selectedId, initialView, userLocation, onSelect, onViewChange, onStatusChange },
+  { places, selectedId, initialView, userLocation, nearbyPlaces = [], onNearbySelect, onSelect, onViewChange, onStatusChange },
   ref,
 ) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const userMarkerRef = useRef(null);
+  const nearbyMarkersRef = useRef([]);
   const placesRef = useRef(places);
   const selectedRef = useRef(selectedId);
   const initialViewRef = useRef(initialView);
-  const callbacksRef = useRef({ onSelect, onViewChange, onStatusChange });
+  const callbacksRef = useRef({ onNearbySelect, onSelect, onViewChange, onStatusChange });
 
   placesRef.current = places;
   selectedRef.current = selectedId;
-  callbacksRef.current = { onSelect, onViewChange, onStatusChange };
+  callbacksRef.current = { onNearbySelect, onSelect, onViewChange, onStatusChange };
 
   useEffect(() => {
     const map = new MapLibreMap({
@@ -242,6 +243,8 @@ const TripMap = forwardRef(function TripMap(
       resizeObserver.disconnect();
       userMarkerRef.current?.remove();
       userMarkerRef.current = null;
+      nearbyMarkersRef.current.forEach((marker) => marker.remove());
+      nearbyMarkersRef.current = [];
       map.remove();
       mapRef.current = null;
     };
@@ -271,7 +274,12 @@ const TripMap = forwardRef(function TripMap(
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !userLocation) return;
+    if (!map) return;
+    if (!userLocation) {
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
+      return;
+    }
     if (!userMarkerRef.current) {
       const element = document.createElement('div');
       element.className = 'user-location-marker';
@@ -284,6 +292,29 @@ const TripMap = forwardRef(function TripMap(
       userMarkerRef.current.setLngLat(userLocation);
     }
   }, [userLocation]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return undefined;
+    nearbyMarkersRef.current = nearbyPlaces.map((place, index) => {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.className = `nearby-marker nearby-marker-${place.kind}`;
+      element.textContent = place.kind === 'burger' ? 'BK' : String(index + 1);
+      element.setAttribute('aria-label', `${place.name} op de kaart tonen`);
+      element.addEventListener('click', (event) => {
+        event.stopPropagation();
+        callbacksRef.current.onNearbySelect?.(place);
+      });
+      return new Marker({ element, anchor: 'center' })
+        .setLngLat(place.coordinates)
+        .addTo(map);
+    });
+    return () => {
+      nearbyMarkersRef.current.forEach((marker) => marker.remove());
+      nearbyMarkersRef.current = [];
+    };
+  }, [nearbyPlaces]);
 
   useImperativeHandle(ref, () => ({
     zoomIn: () => mapRef.current?.zoomIn({ duration: 250 }),
